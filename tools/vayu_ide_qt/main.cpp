@@ -281,7 +281,8 @@ public:
         bindShortcut(QKeySequence(Qt::CTRL | Qt::Key_F), [this]{ findInEditor(); });
         bindShortcut(QKeySequence(Qt::Key_F5), [this]{ runArgs({"--native"}); });
         bindShortcut(QKeySequence(Qt::ALT | Qt::Key_Z), [this]{ toggleWrap(); });
-        bindShortcut(QKeySequence(Qt::CTRL | Qt::Key_Grave), [this]{ // Ctrl+`
+        // Ctrl+` focuses Terminal (Key_QuoteLeft = backtick / grave)
+        bindShortcut(QKeySequence(Qt::CTRL | Qt::Key_QuoteLeft), [this, botTabs]{
             botTabs->setCurrentIndex(1);
             termIn_->setFocus();
         });
