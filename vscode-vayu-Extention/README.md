@@ -50,14 +50,11 @@ The extension can auto-detect these paths from the workspace or use explicit set
 
 ## Code Runner compatibility
 
-When Code Runner is installed, Vayu Official configures its `vayu` executor to launch the compiler from the installed extension directory. It supports these locations:
+When Code Runner is installed, Vayu Official configures the `vayu` executor to launch the compiler from the installed extension directory. It supports bundled executables in the extension root, `bin/`, `bin/win32-x64/`, and `bin/windows-x64/`.
 
-- Extension root: `vayu.exe` or `vayuc.exe`
-- `bin/vayu.exe` or `bin/vayuc.exe`
-- `bin/win32-x64/vayu.exe` or `bin/win32-x64/vayuc.exe`
+The executor uses PowerShell's call operator and the Code Runner `$fullFileName` substitution without adding another pair of quotes. This avoids double-quoting Windows paths and runs the source in interpreter mode with `--run`.
 
-The extension also locates `vls.exe`, `vfmt.exe`, and `vlint.exe` from the same bundled locations. An explicit `vayu.compilerPath` setting overrides compiler auto-detection. The Code Runner command uses PowerShell's call operator and quoted arguments, so Windows paths containing spaces are handled correctly.
-
+The extension also locates `vls.exe`, `vfmt.exe`, and `vlint.exe` from the bundled locations. The optional `vayu.compilerPath` setting overrides compiler auto-detection.
 
 ## Commands
 
