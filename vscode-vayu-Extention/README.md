@@ -1,8 +1,8 @@
-# Vayu for VS Code
+# Vayu Official for VS Code
 
-Language support for Vayu (`.vyu`) in Visual Studio Code and VS Code-compatible editors.
+Official language support for Vayu (`.vyu`) in Visual Studio Code and VS Code-compatible editors.
 
-- **Extension name:** `Vayu`
+- **Extension name:** `Vayu Official`
 - **Publisher:** `NotY215`
 - **Extension ID:** `NotY215.vayu`
 - **Language ID:** `vayu`
@@ -50,9 +50,9 @@ The extension can auto-detect these paths from the workspace or use explicit set
 
 ## Commands
 
-- `Vayu: Format File`
-- `Vayu: Lint File`
-- `Vayu: Restart Language Server`
+- `Vayu Official: Format File`
+- `Vayu Official: Lint File`
+- `Vayu Official: Restart Language Server`
 
 ## Packaging
 
@@ -62,7 +62,7 @@ This is a normal VS Code extension and uses `@vscode/vsce`:
     cd vscode-vayu-Extention
     vsce package
 
-The current package version is `1.0.0`. The extension manifest uses the package name `vayu`, display name `Vayu`, publisher `NotY215`, and author `NotY215`, producing the extension ID `NotY215.vayu`.
+The current package version is `1.0.0`. The extension manifest uses the package name `vayu`, display name `Vayu Official`, publisher `NotY215`, and author `NotY215`, producing the extension ID `NotY215.vayu`.
 
 ## Repository
 
