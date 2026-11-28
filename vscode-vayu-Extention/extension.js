@@ -17,12 +17,13 @@ let diagColl = null;
 let outChannel = null;
 let buffer = '';
 let contentLength = -1;
+let globalContext = null;
 
 function log(msg) {
     if (outChannel) outChannel.appendLine(msg);
 }
 
-function findBinary(configKey, baseName) {
+function findBinary(context, configKey, baseName) {
     const ws = vscode.workspace.workspaceFolders?.[0]?.uri?.fsPath;
     const cfg = vscode.workspace.getConfiguration('vayu').get(configKey) || '';
     const suffix = process.platform === 'win32' ? '.exe' : '';
@@ -31,22 +32,46 @@ function findBinary(configKey, baseName) {
         if (ws) return path.join(ws, cfg);
         return cfg;
     }
-    if (ws) {
-        const presets = ['x64-debug', 'x64-release', 'Debug', 'Release'];
-        for (const p of presets) {
-            const cand = path.join(ws, 'build', p, 'bin', baseName + suffix);
-            if (fs.existsSync(cand)) return cand;
-            const alt = path.join(ws, 'build', p, baseName + suffix);
-            if (fs.existsSync(alt)) return alt;
+
+    // Prefer binaries shipped beside the installed Vayu Official extension.
+    // Accept both the user-facing compiler name (vayu) and the current
+    // CMake target name (vayuc) for compatibility with existing builds.
+    const extensionRoots = [
+        context.extensionPath,
+        path.join(context.extensionPath, 'bin'),
+        path.join(context.extensionPath, 'bin', 'win32-x64'),
+        path.join(context.extensionPath, 'bin', 'windows-x64')
+    ];
+    const names = baseName === 'vayu' ? ['vayu', 'vayuc'] : [baseName];
+    for (const root of extensionRoots) {
+        for (const name of names) {
+            const candidate = path.join(root, name + suffix);
+            if (fs.existsSync(candidate)) return candidate;
         }
     }
-    return baseName + suffix;
+
+    // Development fallback: use binaries from the opened Vayu source tree.
+    if (ws) {
+        const presets = ['x64-release', 'x64-debug', 'Release', 'Debug'];
+        for (const preset of presets) {
+            for (const name of names) {
+                const candidates = [
+                    path.join(ws, 'build', preset, 'bin', name + suffix),
+                    path.join(ws, 'build', preset, name + suffix)
+                ];
+                for (const candidate of candidates) {
+                    if (fs.existsSync(candidate)) return candidate;
+                }
+            }
+        }
+    }
+    return path.join(context.extensionPath, names[0] + suffix);
 }
 
 function startServer(context) {
     stopServer();
     const ws = vscode.workspace.workspaceFolders?.[0]?.uri?.fsPath;
-    const vls = findBinary('vlsPath', 'vls');
+    const vls = findBinary(context, 'vlsPath', 'vls');
 
     if (!fs.existsSync(vls)) {
         vscode.window.showWarningMessage(
@@ -186,11 +211,33 @@ function applyDiagnostics(params) {
     diagColl.set(uri, list);
 }
 
+function configureCodeRunner(context) {
+    const compiler = findBinary(context, 'compilerPath', 'vayu');
+    if (!fs.existsSync(compiler)) {
+        log('Code Runner: bundled vayu.exe/vayuc.exe not found in the extension folder.');
+        return;
+    }
+
+    // Code Runner sends executor strings to the active integrated terminal.
+    // Use PowerShell's call operator so paths with spaces are handled safely.
+    const command = '& "' + compiler.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '" "$fullFileName"';
+    const runnerConfig = vscode.workspace.getConfiguration('code-runner');
+    const executorMap = { ...(runnerConfig.get('executorMap') || {}) };
+    if (executorMap.vayu !== command) {
+        executorMap.vayu = command;
+        runnerConfig.update('executorMap', executorMap, vscode.ConfigurationTarget.Global)
+            .then(() => log('Code Runner executor configured: ' + compiler),
+                  error => log('Could not configure Code Runner: ' + error.message));
+    }
+}
+
 function activate(context) {
+    globalContext = context;
     outChannel = vscode.window.createOutputChannel('Vayu Official Language Server');
     diagColl = vscode.languages.createDiagnosticCollection('vayu');
     context.subscriptions.push(diagColl, outChannel);
 
+    configureCodeRunner(context);
     startServer(context);
 
     // Sync open documents.
@@ -328,9 +375,9 @@ function closeDoc(doc) {
     if (diagColl) diagColl.delete(doc.uri);
 }
 
-function runTool(binKey, defaultRel, args, doc) {
+function runTool(context, binKey, defaultRel, args, doc) {
     const ws = vscode.workspace.workspaceFolders?.[0]?.uri?.fsPath;
-    const bin = findBinary(binKey, defaultRel);
+    const bin = findBinary(context, binKey, defaultRel);
     if (!fs.existsSync(bin)) {
         vscode.window.showErrorMessage(`Vayu Official: ${bin} not found`);
         return;
@@ -366,11 +413,11 @@ function runTool(binKey, defaultRel, args, doc) {
 }
 
 function runFormatter(doc) {
-    runTool('vfmtPath', 'vfmt', [], doc);
+    runTool(globalContext, 'vfmtPath', 'vfmt', [], doc);
 }
 
 function runLinter(doc) {
-    runTool('vlintPath', 'vlint', [], doc);
+    runTool(globalContext, 'vlintPath', 'vlint', [], doc);
 }
 
 function deactivate() {
