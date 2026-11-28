@@ -1,11 +1,15 @@
 {
-  "name": "vayu",
-  "displayName": "Vayu",
+  "name": "noty215",
+  "displayName": "NotY215",
   "description": "Language support for Vayu: syntax highlighting, language server, formatter, linter.",
   "version": "1.0.0",
   "publisher": "NotY215",
-  "engines": { "vscode": "^1.75.0" },
-  "categories": [ "Programming Languages" ],
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
   "icon": "Vayu_logo.png",
   "activationEvents": [
     "onLanguage:vayu"
@@ -16,13 +20,23 @@
     "url": "https://github.com/NotY215/Vayu.git"
   },
   "license": "Apache-2.0",
-  "keywords": [ "vayu", "vyu", "language", "lsp" ],
+  "keywords": [
+    "vayu",
+    "vyu",
+    "language",
+    "lsp"
+  ],
   "contributes": {
     "languages": [
       {
         "id": "vayu",
-        "aliases": [ "Vayu", "vayu" ],
-        "extensions": [ ".vyu" ],
+        "aliases": [
+          "Vayu",
+          "vayu"
+        ],
+        "extensions": [
+          ".vyu"
+        ],
         "configuration": "./language-configuration.json",
         "icon": {
           "light": "./assets/Vyu_Icon.ico",
