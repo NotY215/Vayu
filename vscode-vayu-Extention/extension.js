@@ -218,9 +218,10 @@ function configureCodeRunner(context) {
         return;
     }
 
-    // Code Runner sends executor strings to the active integrated terminal.
-    // Use PowerShell's call operator so paths with spaces are handled safely.
-    const command = '& "' + compiler.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '" "$fullFileName"';
+    // Code Runner already quotes the substituted $fullFileName value.
+    // Do not wrap it again: that would produce ""path"" in PowerShell.
+    // Explicitly select the interpreter execution mode.
+    const command = '& "' + compiler.replace(/"/g, '`"') + '" --run $fullFileName';
     const runnerConfig = vscode.workspace.getConfiguration('code-runner');
     const executorMap = { ...(runnerConfig.get('executorMap') || {}) };
     if (executorMap.vayu !== command) {
