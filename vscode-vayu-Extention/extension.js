@@ -218,10 +218,10 @@ function configureCodeRunner(context) {
         return;
     }
 
-    // Code Runner already quotes the substituted $fullFileName value.
-    // Do not wrap it again: that would produce ""path"" in PowerShell.
-    // Explicitly select the interpreter execution mode.
-    const command = '& "' + compiler.replace(/"/g, '`"') + '" --run $fullFileName';
+    // The Vayu CLI expects the source file before the mode/flags:
+    // vayuc <file.vyu> --run. Code Runner quotes $fullFileName itself.
+    // Do not add another pair of quotes around the filename.
+    const command = '& "' + compiler.replace(/"/g, '`"') + '" $fullFileName --run';
     const runnerConfig = vscode.workspace.getConfiguration('code-runner');
     const executorMap = { ...(runnerConfig.get('executorMap') || {}) };
     if (executorMap.vayu !== command) {
