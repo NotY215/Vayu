@@ -1,7 +1,7 @@
 {
   "name": "vayu",
-  "displayName": "Vayu",
-  "description": "Language support for Vayu: syntax highlighting, language server, formatter, linter.",
+  "displayName": "Vayu Official",
+  "description": "Official Vayu language support for Visual Studio Code: syntax highlighting, language server, formatter, and linter.",
   "version": "1.0.0",
   "publisher": "NotY215",
   "engines": {
@@ -22,6 +22,7 @@
   "license": "Apache-2.0",
   "keywords": [
     "vayu",
+    "vayu official",
     "vyu",
     "language",
     "lsp"
@@ -54,34 +55,34 @@
     "commands": [
       {
         "command": "vayu.formatFile",
-        "title": "Vayu: Format File"
+        "title": "Vayu Official: Format File"
       },
       {
         "command": "vayu.lintFile",
-        "title": "Vayu: Lint File"
+        "title": "Vayu Official: Lint File"
       },
       {
         "command": "vayu.restartServer",
-        "title": "Vayu: Restart Language Server"
+        "title": "Vayu Official: Restart Language Server"
       }
     ],
     "configuration": {
-      "title": "Vayu",
+      "title": "Vayu Official",
       "properties": {
         "vayu.vlsPath": {
           "type": "string",
           "default": "",
-          "description": "Path to vls (vls.exe on Windows).  Leave empty to auto-detect: <workspace>/build/x64-debug/bin/vls[.exe]."
+          "description": "Path to vls (vls.exe on Windows). Leave empty to auto-detect: <workspace>/build/x64-debug/bin/vls[.exe]."
         },
         "vayu.vfmtPath": {
           "type": "string",
           "default": "",
-          "description": "Path to vfmt (vfmt.exe on Windows).  Leave empty to auto-detect."
+          "description": "Path to vfmt (vfmt.exe on Windows). Leave empty to auto-detect."
         },
         "vayu.vlintPath": {
           "type": "string",
           "default": "",
-          "description": "Path to vlint (vlint.exe on Windows).  Leave empty to auto-detect."
+          "description": "Path to vlint (vlint.exe on Windows). Leave empty to auto-detect."
         }
       }
     }
