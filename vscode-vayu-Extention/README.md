@@ -52,7 +52,7 @@ The extension can auto-detect these paths from the workspace or use explicit set
 
 When Code Runner is installed, Vayu Official configures the `vayu` executor to launch the compiler from the installed extension directory. It supports bundled executables in the extension root, `bin/`, `bin/win32-x64/`, and `bin/windows-x64/`.
 
-The executor uses PowerShell's call operator and the Code Runner `$fullFileName` substitution without adding another pair of quotes. This avoids double-quoting Windows paths and runs the source in interpreter mode with `--run`.
+The executor uses PowerShell's call operator and the Code Runner `$fullFileName` substitution without adding another pair of quotes. The source filename is passed before `--run`, matching the Vayu CLI syntax `vayuc <file.vyu> [mode] [flags]`.
 
 The extension also locates `vls.exe`, `vfmt.exe`, and `vlint.exe` from the bundled locations. The optional `vayu.compilerPath` setting overrides compiler auto-detection.
 
@@ -70,7 +70,7 @@ This is a normal VS Code extension and uses `@vscode/vsce`:
     cd vscode-vayu-Extention
     vsce package
 
-The current package version is `1.1.5`. The extension manifest uses the package name `Vayu-Official`, display name `Vayu Official`, publisher `NotY215`, and author `NotY215`, producing the extension ID `NotY215.Vayu-Official`.
+The current package version is `1.2.1`. The extension manifest uses the package name `Vayu-Official`, display name `Vayu Official`, publisher `NotY215`, and author `NotY215`, producing the extension ID `NotY215.Vayu-Official`.
 
 ## Repository
 
