@@ -48,6 +48,16 @@ The extension can auto-detect these paths from the workspace or use explicit set
 | `vayu.vfmtPath` | empty | Path to `vfmt`; empty enables auto-detection |
 | `vayu.vlintPath` | empty | Path to `vlint`; empty enables auto-detection |
 
+## Code Runner compatibility
+
+The extension contributes a default Code Runner executor for the Vayu language ID (`vayu`). When the Code Runner extension is installed, its **Run Code** action invokes the compiler for the active `.vyu` file:
+
+```text
+${workspaceRoot}/build/x64-release/bin/vayuc.exe $fullFileName
+```
+
+Build the Vayu compiler with the repository's `x64-release` CMake preset before using this default. If your compiler is in a different location, change the `code-runner.executorMap` entry for `vayu` in VS Code settings to point to your `vayuc.exe`. The Vayu language server, formatter, and linter remain independent of Code Runner.
+
 ## Commands
 
 - `Vayu Official: Format File`
