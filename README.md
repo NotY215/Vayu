@@ -15,7 +15,7 @@
   <a href="https://vayu.gt.tc/faq"><img src="https://img.shields.io/badge/FAQ-vayu.gt.tc/faq-111827?style=for-the-badge" alt="Vayu FAQ"></a>
   <a href="docs/syntax.md"><img src="https://img.shields.io/badge/Syntax-.vyu-111827?style=for-the-badge" alt="Vayu Syntax"></a>
   <a href="https://vayu.gt.tc/speed"><img src="https://img.shields.io/badge/Benchmarks-View-111827?style=for-the-badge" alt="Vayu Benchmarks"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=NotY215.vayu"><img src="https://img.shields.io/badge/VS%20Code-Extension-111827?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="Vayu VS Code Extension"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=NotY215.noty215"><img src="https://img.shields.io/badge/VS%20Code-Extension-111827?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="Vayu VS Code Extension"></a>
 </p>
 
 <p>
@@ -69,15 +69,15 @@ Vayu includes benchmarking as part of its development and performance evaluation
 
 ## 🧩 Editor Support
 
-Vayu has editor tooling for `.vyu` source files through the VS Code extension and a native Visual Studio Community TextMate/VSIX extension.
+Vayu editor support is provided through the VS Code extension. The separate Visual Studio Community extension has been removed from this repository.
 
 **[🛒 Install Vayu from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=NotY215.vayu)**
 
-**Visual Studio Community:** build `vscommunity-vayu-Extention` with its `build.ps1` script and install the generated `vayu-lang-support-1.0.0.vsix`.
+**Extension ID:** `NotY215.noty215`
 
-**[⚡ Install directly in VS Code](vscode:extension/NotY215.vayu)**
+**[⚡ Install directly in VS Code](vscode:extension/NotY215.noty215)**
 
-> **Marketplace migration:** the repository now uses the `NotY215.vayu` publisher ID. The new Marketplace listing still needs to be published under that publisher; changing repository metadata does not transfer an existing Marketplace listing. Until publication is verified, use a locally packaged `.vsix`.
+The VS Code extension is maintained under the NotY215 publisher. Its Marketplace identifier is `NotY215.noty215`.
 
 The extension provides editor-side integration for Vayu, including:
 
@@ -99,7 +99,7 @@ The compiler repository also contains the standalone `vls`, `vfmt`, and `vlint` 
 
 ### Vayu icons
 
-The Windows build flow is configured to embed `assets/Vayu_logo.ico` into the generated `vayu.exe`. The VS Code extension package includes light and dark `.vyu` language icons and declares them in its language contribution. Actual executable generation remains dependent on the VIB native compiler being implemented; the current native compiler reports that this path is not ready. See [Icon Support](docs/icons.md) for asset paths, build behavior, theme handling, and Visual Studio limitations.
+The Windows build flow is configured to embed `assets/Vayu_logo.ico` into the generated `vayu.exe`. The VS Code extension package includes light and dark `.vyu` language icons and declares them in its language contribution. Actual executable generation remains dependent on the VIB native compiler being implemented; the current native compiler reports that this path is not ready. See [Icon Support](docs/icons.md) for asset paths, build behavior, theme handling, and VS Code theme limitations.
 
 ---
 
@@ -473,7 +473,7 @@ Important limitations include:
 - Limited third-party packages
 - Young compiler
 - Developing tooling
-- IDE support is currently centered on Visual Studio Code
+- IDE support is currently provided through Visual Studio Code
 - Advanced IDE integrations and debugger tooling are still evolving
 - Limited documentation compared with established languages
 - Smaller community
