@@ -2,7 +2,7 @@
   "name": "Vayu-Official",
   "displayName": "Vayu Official",
   "description": "Official Vayu language support for Visual Studio Code: syntax highlighting, language server, formatter, and linter.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "publisher": "NotY215",
   "engines": {
     "vscode": "^1.75.0"
