@@ -4,8 +4,8 @@ Official language support for Vayu (`.vyu`) in Visual Studio Code and VS Code-co
 
 - **Extension name:** `Vayu Official`
 - **Publisher:** `NotY215`
-- **Extension ID:** `NotY215.vayu-Official`
-- **Language ID:** `vayu`
+- **Extension ID:** `NotY215.Vayu-Official`
+- **Language ID:** `Vayu-Official`
 
 ## Features
 
@@ -50,13 +50,14 @@ The extension can auto-detect these paths from the workspace or use explicit set
 
 ## Code Runner compatibility
 
-The extension contributes a default Code Runner executor for the Vayu language ID (`vayu`). When the Code Runner extension is installed, its **Run Code** action invokes the compiler for the active `.vyu` file:
+When Code Runner is installed, Vayu Official configures its `vayu` executor to launch the compiler from the installed extension directory. It supports these locations:
 
-```text
-${workspaceRoot}/build/x64-release/bin/vayuc.exe $fullFileName
-```
+- Extension root: `vayu.exe` or `vayuc.exe`
+- `bin/vayu.exe` or `bin/vayuc.exe`
+- `bin/win32-x64/vayu.exe` or `bin/win32-x64/vayuc.exe`
 
-Build the Vayu compiler with the repository's `x64-release` CMake preset before using this default. If your compiler is in a different location, change the `code-runner.executorMap` entry for `vayu` in VS Code settings to point to your `vayuc.exe`. The Vayu language server, formatter, and linter remain independent of Code Runner.
+The extension also locates `vls.exe`, `vfmt.exe`, and `vlint.exe` from the same bundled locations. An explicit `vayu.compilerPath` setting overrides compiler auto-detection. The Code Runner command uses PowerShell's call operator and quoted arguments, so Windows paths containing spaces are handled correctly.
+
 
 ## Commands
 
@@ -72,7 +73,7 @@ This is a normal VS Code extension and uses `@vscode/vsce`:
     cd vscode-vayu-Extention
     vsce package
 
-The current package version is `1.0.0`. The extension manifest uses the package name `vayu`, display name `Vayu Official`, publisher `NotY215`, and author `NotY215`, producing the extension ID `NotY215.vayu-Official`.
+The current package version is `1.1.5`. The extension manifest uses the package name `Vayu-Official`, display name `Vayu Official`, publisher `NotY215`, and author `NotY215`, producing the extension ID `NotY215.Vayu-Official`.
 
 ## Repository
 
