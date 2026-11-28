@@ -1,6 +1,11 @@
-# Vayu for VS Code
+# NotY215 for VS Code
 
-Language support for Vayu (.vyu) in Visual Studio Code and VS Code-compatible editors.
+Language support for Vayu (`.vyu`) in Visual Studio Code and VS Code-compatible editors.
+
+- **Extension name:** `NotY215`
+- **Publisher:** `NotY215`
+- **Extension ID:** `NotY215.noty215`
+- **Language ID:** `vayu`
 
 ## Features
 
@@ -57,7 +62,7 @@ This is a normal VS Code extension and uses `@vscode/vsce`:
     cd vscode-vayu-Extention
     vsce package
 
-The current package version is `1.0.0` and the Marketplace publisher is `NotY215`.
+The current package version is `1.0.0`. The extension manifest uses the name `noty215`, display name `NotY215`, and publisher `NotY215`, producing the extension ID `NotY215.noty215`.
 
 ## Repository
 
