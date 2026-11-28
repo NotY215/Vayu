@@ -50,7 +50,7 @@ function startServer(context) {
 
     if (!fs.existsSync(vls)) {
         vscode.window.showWarningMessage(
-            `Vayu: vls not found at ${vls}. Set vayu.vlsPath in settings.`);
+            `Vayu Official: vls not found at ${vls}. Set vayu.vlsPath in settings.`);
         return;
     }
 
@@ -187,7 +187,7 @@ function applyDiagnostics(params) {
 }
 
 function activate(context) {
-    outChannel = vscode.window.createOutputChannel('Vayu Language Server');
+    outChannel = vscode.window.createOutputChannel('Vayu Official Language Server');
     diagColl = vscode.languages.createDiagnosticCollection('vayu');
     context.subscriptions.push(diagColl, outChannel);
 
@@ -332,7 +332,7 @@ function runTool(binKey, defaultRel, args, doc) {
     const ws = vscode.workspace.workspaceFolders?.[0]?.uri?.fsPath;
     const bin = findBinary(binKey, defaultRel);
     if (!fs.existsSync(bin)) {
-        vscode.window.showErrorMessage(`Vayu: ${bin} not found`);
+        vscode.window.showErrorMessage(`Vayu Official: ${bin} not found`);
         return;
     }
     const filePath = doc.uri.fsPath;
@@ -341,7 +341,7 @@ function runTool(binKey, defaultRel, args, doc) {
         (err, stdout, stderr) => {
             if (binKey === 'vfmtPath') {
                 if (err) {
-                    vscode.window.showErrorMessage('vfmt: ' + (stderr || err.message));
+                    vscode.window.showErrorMessage('Vayu Official (vfmt): ' + (stderr || err.message));
                     return;
                 }
                 const edit = new vscode.WorkspaceEdit();
@@ -349,18 +349,18 @@ function runTool(binKey, defaultRel, args, doc) {
                     doc.lineCount, 0);
                 edit.replace(doc.uri, full, stdout);
                 vscode.workspace.applyEdit(edit).then(() => {
-                    vscode.window.showInformationMessage('Vayu: formatted.');
+                    vscode.window.showInformationMessage('Vayu Official: formatted.');
                 });
             } else {
                 const out = (stdout || '') + (stderr || '');
                 if (!out.trim()) {
-                    vscode.window.showInformationMessage('Vayu: no lint warnings.');
+                    vscode.window.showInformationMessage('Vayu Official: no lint warnings.');
                     return;
                 }
                 outChannel.clear();
                 outChannel.appendLine(out);
                 outChannel.show(true);
-                vscode.window.showWarningMessage('Vayu: see Output -> Vayu.');
+                vscode.window.showWarningMessage('Vayu Official: see Output -> Vayu.');
             }
         });
 }
