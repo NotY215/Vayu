@@ -15,7 +15,7 @@
   <a href="https://vayu.gt.tc/faq"><img src="https://img.shields.io/badge/FAQ-vayu.gt.tc/faq-111827?style=for-the-badge" alt="Vayu FAQ"></a>
   <a href="docs/syntax.md"><img src="https://img.shields.io/badge/Syntax-.vyu-111827?style=for-the-badge" alt="Vayu Syntax"></a>
   <a href="https://vayu.gt.tc/speed"><img src="https://img.shields.io/badge/Benchmarks-View-111827?style=for-the-badge" alt="Vayu Benchmarks"></a>
-  <a href="https://marketplace.visualstudio.com/items?itemName=NotY215.noty215"><img src="https://img.shields.io/badge/VS%20Code-Extension-111827?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="Vayu VS Code Extension"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=NotY215.vayu"><img src="https://img.shields.io/badge/VS%20Code-Extension-111827?style=for-the-badge&logo=visualstudiocode&logoColor=white" alt="Vayu VS Code Extension"></a>
 </p>
 
 <p>
@@ -73,11 +73,11 @@ Vayu editor support is provided through the VS Code extension. The separate Visu
 
 **[🛒 Install Vayu from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=NotY215.vayu)**
 
-**Extension ID:** `NotY215.noty215`
+**Extension ID:** `NotY215.vayu`
 
-**[⚡ Install directly in VS Code](vscode:extension/NotY215.noty215)**
+**[⚡ Install directly in VS Code](vscode:extension/NotY215.vayu)**
 
-The VS Code extension is maintained under the NotY215 publisher. Its Marketplace identifier is `NotY215.noty215`.
+The VS Code extension is maintained under the NotY215 publisher. Its Marketplace identifier is `NotY215.vayu`.
 
 The extension provides editor-side integration for Vayu, including:
 
