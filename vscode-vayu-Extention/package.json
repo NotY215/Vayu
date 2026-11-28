@@ -85,6 +85,11 @@
           "description": "Path to vlint (vlint.exe on Windows). Leave empty to auto-detect."
         }
       }
+    },
+    "configurationDefaults": {
+      "code-runner.executorMap": {
+        "vayu": "\"${workspaceRoot}/build/x64-release/bin/vayuc.exe\" \"$fullFileName\""
+      }
     }
   },
   "author": "NotY215"
