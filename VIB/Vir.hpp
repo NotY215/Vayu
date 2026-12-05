@@ -96,6 +96,7 @@ namespace vib {
         OpIn,            // needle in haystack -> bool
         ListAppend,
         Shell,
+        Abs, Min, Max, Exit,
     };
 
     struct VirInstruction {

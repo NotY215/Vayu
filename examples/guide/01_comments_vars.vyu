@@ -1,0 +1,9 @@
+# Comments and variables
+x = 1          # int
+s = "hello"    # str
+b = true
+print(x)
+print(s)
+print(b)
+x = x + 1
+print(x)

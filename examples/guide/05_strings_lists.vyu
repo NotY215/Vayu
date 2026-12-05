@@ -1,0 +1,9 @@
+print("a,b,c".split(","))
+print(",".join(["x", "y"]))
+print("Hi".upper())
+print("  z  ".strip())
+xs = [1]
+xs.append(2)
+print(xs)
+print(len(xs))
+print(2 in xs)

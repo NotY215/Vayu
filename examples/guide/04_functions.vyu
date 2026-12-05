@@ -1,0 +1,7 @@
+def add(a, b):
+    return a + b
+
+print(add(20, 22))
+print(abs(-7))
+print(min(3, 9))
+print(max(3, 9))

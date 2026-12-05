@@ -997,6 +997,60 @@ case VirBuiltin::ToStr: {
                         r.kind = VirValueKind::Int;
                         r.i = code;
                         break;
+                    case VirBuiltin::Abs: {
+                        if (callArgs.empty()) {
+                            out.kind = ErrorKind::RuntimeError;
+                            out.message = "interp: abs expects 1 argument";
+                            return out;
+                        }
+                        const auto& a = callArgs[0];
+                        if (a.kind == VirValueKind::Int) {
+                            r.kind = VirValueKind::Int;
+                            r.i = a.i < 0 ? -a.i : a.i;
+                        } else if (a.kind == VirValueKind::Float) {
+                            r.kind = VirValueKind::Float;
+                            r.f = a.f < 0 ? -a.f : a.f;
+                        } else {
+                            out.kind = ErrorKind::RuntimeError;
+                            out.message = "interp: abs expects int or float";
+                            return out;
+                        }
+                        break;
+                    }
+                    case VirBuiltin::Min:
+                    case VirBuiltin::Max: {
+                        if (callArgs.size() < 2) {
+                            out.kind = ErrorKind::RuntimeError;
+                            out.message = "interp: min/max expects 2 arguments";
+                            return out;
+                        }
+                        const auto& a = callArgs[0];
+                        const auto& b = callArgs[1];
+                        const bool wantMax = (instr.builtin == VirBuiltin::Max);
+                        if (a.kind == VirValueKind::Int && b.kind == VirValueKind::Int) {
+                            r.kind = VirValueKind::Int;
+                            r.i = wantMax ? (a.i > b.i ? a.i : b.i)
+                                          : (a.i < b.i ? a.i : b.i);
+                        } else if ((a.kind == VirValueKind::Int || a.kind == VirValueKind::Float) &&
+                                   (b.kind == VirValueKind::Int || b.kind == VirValueKind::Float)) {
+                            double da = (a.kind == VirValueKind::Float) ? a.f : (double)a.i;
+                            double db = (b.kind == VirValueKind::Float) ? b.f : (double)b.i;
+                            r.kind = VirValueKind::Float;
+                            r.f = wantMax ? (da > db ? da : db) : (da < db ? da : db);
+                        } else {
+                            out.kind = ErrorKind::RuntimeError;
+                            out.message = "interp: min/max expects numeric arguments";
+                            return out;
+                        }
+                        break;
+                    }
+                    case VirBuiltin::Exit: {
+                        int code = 0;
+                        if (!callArgs.empty() && callArgs[0].kind == VirValueKind::Int)
+                            code = (int)callArgs[0].i;
+                        std::exit(code);
+                    }
+
                     }
                     case VirBuiltin::StrToInt: {
                         r.kind = VirValueKind::Int;

@@ -64,6 +64,10 @@ namespace vib {
             case VirBuiltin::OpIn:          return "OpIn";
             case VirBuiltin::ListAppend:    return "ListAppend";
             case VirBuiltin::Shell:         return "Shell";
+            case VirBuiltin::Abs:           return "Abs";
+            case VirBuiltin::Min:           return "Min";
+            case VirBuiltin::Max:           return "Max";
+            case VirBuiltin::Exit:          return "Exit";
             case VirBuiltin::StrCharAt:     return "StrCharAt";
             case VirBuiltin::StrToInt:      return "StrToInt";
             }
@@ -1333,6 +1337,10 @@ namespace vib {
             else if (name == "bool")  builtinOp = VirBuiltin::ToBool;
             else if (name == "len")   builtinOp = VirBuiltin::LenStr;
             else if (name == "shell" || name == "system" || name == "run_command") builtinOp = VirBuiltin::Shell;
+            else if (name == "abs")    builtinOp = VirBuiltin::Abs;
+            else if (name == "min")    builtinOp = VirBuiltin::Min;
+            else if (name == "max")    builtinOp = VirBuiltin::Max;
+            else if (name == "exit")   builtinOp = VirBuiltin::Exit;
             else                      isBuiltin = false;
 
             if (isBuiltin) {

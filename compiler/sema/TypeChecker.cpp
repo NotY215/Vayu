@@ -1725,7 +1725,8 @@ namespace vayu {
                 nm->name == "max" || nm->name == "range" ||
                 nm->name == "list" || nm->name == "sorted" ||
                 nm->name == "input" || nm->name == "shell" || nm->name == "system" ||
-                nm->name == "run_command" || nm->name == "next" ||
+                nm->name == "run_command" || nm->name == "abs" ||
+                nm->name == "exit" || nm->name == "next" ||
                 nm->name == "round" || nm->name == "pow" ||
                 nm->name == "divmod"))
                 return callee->returnType ? callee->returnType : Types::None();
