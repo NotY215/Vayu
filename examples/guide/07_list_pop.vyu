@@ -1,0 +1,6 @@
+xs = [10, 20, 30]
+print(xs.pop())
+print(xs)
+print(abs(-5))
+print(min(2, 8))
+print(max(2, 8))

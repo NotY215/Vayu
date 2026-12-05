@@ -63,6 +63,7 @@ namespace vib {
             case VirBuiltin::StrJoin:       return "StrJoin";
             case VirBuiltin::OpIn:          return "OpIn";
             case VirBuiltin::ListAppend:    return "ListAppend";
+            case VirBuiltin::ListPop:       return "ListPop";
             case VirBuiltin::Shell:         return "Shell";
             case VirBuiltin::Abs:           return "Abs";
             case VirBuiltin::Min:           return "Min";
@@ -1258,7 +1259,7 @@ namespace vib {
                 VirBuiltin builtin;
                 const std::string& m = attr->name;
 
-                // list.append(x)
+                // list.append(x) / list.pop()
                 if (m == "append" && (recvType == VirTypeKind::List || recvType == VirTypeKind::Any)) {
                     int dest = allocReg();
                     VirInstruction i;
@@ -1266,6 +1267,18 @@ namespace vib {
                     i.destReg = dest;
                     i.builtin = VirBuiltin::ListAppend;
                     i.argRegs = std::move(argRegs);
+                    i.sourceLoc = c->loc;
+                    entry.instructions.push_back(i);
+                    bumpLocalTo(dest);
+                    return dest;
+                }
+                if (m == "pop" && (recvType == VirTypeKind::List || recvType == VirTypeKind::Any)) {
+                    int dest = allocReg();
+                    VirInstruction i;
+                    i.opcode = VirOpcode::CallBuiltin;
+                    i.destReg = dest;
+                    i.builtin = VirBuiltin::ListPop;
+                    i.argRegs = { recvReg };
                     i.sourceLoc = c->loc;
                     entry.instructions.push_back(i);
                     bumpLocalTo(dest);

@@ -95,6 +95,7 @@ namespace vib {
         StrSplit, StrJoin,
         OpIn,            // needle in haystack -> bool
         ListAppend,
+        ListPop,         // list.pop() -> last element
         Shell,
         Abs, Min, Max, Exit,
     };

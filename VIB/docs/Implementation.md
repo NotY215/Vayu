@@ -1,266 +1,109 @@
 # VIB / Vayu Implementation Brief — V0.2-Alpha
 
-**CLI:** `vayu.exe` · **IDE:** Vayu-IDE V0.2-Alpha · **Repo:** https://github.com/NotY215/Vayu
+**CLI:** `vayu.exe` · **Repo:** https://github.com/NotY215/Vayu
 
-Focus: **Integrator** path (`vayu file.vyu --native` → VIR). Tree interpreter and `--vm` may expose a wider surface; tables mark Integrator support unless noted.
+Integrator path (`--native`) unless noted. See also `VIB/Docs/Phase10_Plan.md`.
+
+---
+
+## Phase position
+
+**Now: Phase 10A.2** (helpers after completed core 10A.1).  
+Not yet: 10A.3 collections depth, 10A.4 exceptions, 10B classes, 10C–10F.
 
 ---
 
 ## 1. Execution Model
 
-| Stage | Role |
-|-------|------|
-| Lex / parse | `.vyu` → tokens → AST |
-| Sema | TypeChecker (builtins, names, arity) |
-| Lower | AST → **VIR** (Vayu IR) in VIB |
-| Verify | Structural VIR checks |
-| Run | In-process **VIR interpreter** (linear; not a tracing JIT) |
+Lex → parse → sema → lower to **VIR** → verify → VIR interpreter.  
+Modes: default tree interp, `--vm`, `--native` (VIR), `--dump-ir`, `--output` / `.vye`, host PE launcher (IDE).
 
-| Mode | Flag | Notes |
-|------|------|--------|
-| Tree interpreter | (default) | Broader language surface in C++ |
-| Bytecode VM | `--vm` | Chunk + VM |
-| Integrator | `--native` | VIR subset documented here |
-| IR dump | `--dump-ir` | Print VIR module |
-| Package | `--output` / `--emit-vye`, run `.vye` | Round-trip package |
-| Host PE | IDE Compile → Create host .exe | PE launcher (no MSVC); ship with `vayu.exe` + `.vye` |
-
-VIB is a **hybrid**: compile-to-IR once, execute linearly — aimed at predictable speed without JIT warmup.
+Hybrid: lower once, execute linearly (not a tracing JIT).
 
 ---
 
 ## 2. Comments
 
-```
-# full-line comment
-x = 1  # end-of-line comment
-```
-
-Comments are stripped by the lexer and do not appear in VIR.
+`# line` and end-of-line `#` comments. Stripped by lexer.
 
 ---
 
-## 3. Data Types (runtime / VIR)
+## 3. Data Types
 
-| Kind | Examples | Notes |
-|------|----------|--------|
-| int | `42` | Bitwise and integer arithmetic |
-| float | `3.14` | Mixed arithmetic promotes |
-| bool | `true` / `false` | Truthiness in `if` / `while` / `and` / `or` |
-| str | `"text"` | Methods on literals and variables |
-| none | `None` | |
-| list | `[1, 2]` | Index, `append`, `len`, `in` |
-| map | `{ "k": 1 }` | `in` tests keys |
-| tuple / set | frontend literals | Integrator coverage grows with collections |
+int, float, bool, str, none, list, map (tuple/set: partial).  
+Conversions: `int` `float` `str` `bool`.
 
 ---
 
 ## 4. Variables and Constants
 
-```
-x = 1
-s = "hello"
-b = true
-x = x + 1
-```
-
-- Assignment rebinds the name in the current scope.
-- Optional annotations where the frontend accepts them: `x: int = 1`.
-- There is no separate `const` keyword on the Integrator path; treat “constants” as names you do not reassign by convention.
-- Loop variables (`for i in …`) bind per iteration semantics of the frontend/lowering.
+`name = expr` rebind. Optional annotations where frontend allows. No Integrator `const` keyword.
 
 ---
 
 ## 5. Operators
 
-| Class | Operators |
-|-------|-----------|
-| Arithmetic | `+ - * / // % **` · unary `-` |
-| Bitwise | `& \| ^ << >> ~` |
-| Compare | `== != < <= > >=` |
-| Logic | `and or not` |
-| Membership | `x in xs` (list/tuple), substring (str), key (map) |
-| String | `+` concat · `*` repeat |
-
-**Examples**
-
-```
-print(2 + 3 * 4)
-print(2 ** 10)
-print(12 & 10)
-print(2 in [1, 2, 3])
-print("ab" in "xabz")
-print("a" + "b")
-print("ab" * 2)
-```
+Arithmetic `+ - * / // % **` unary `-` · bitwise `& | ^ << >> ~` · compare · `and or not` · `in` · str `+` / `*`.
 
 ---
 
 ## 6. Control Structures
 
-```
-if cond:
-    ...
-elif other:
-    ...
-else:
-    ...
-
-while n > 0:
-    n = n - 1
-    break      # also: continue
-
-for i in range(5):        # 0..4
-    print(i)
-for i in range(2, 6):     # 2..5
-    print(i)
-for x in [10, 20, 30]:
-    print(x)
-```
-
-Rules: use **`==`** (not `=`) in conditions; indent bodies; string compares need quotes.
+`if` / `elif` / `else` · `while` · `break` / `continue` · `for` in `range(N)` / `range(a,b)` / list.  
+Use `==` in conditions; indent bodies.
 
 ---
 
 ## 7. Functions and Procedures
 
-```
-def add(a, b):
-    return a + b
-
-print(add(2, 40))
-```
-
-User-defined functions lower to VIR `Call` with parameter binding and `return` plumbing on the Integrator path for the supported subset.
-
-### Builtins (Integrator)
-
-| Name | Role |
-|------|------|
-| `print` | Print values |
-| `input` / `read_int` | Read line / integer (optional prompt) |
-| `len` | Length of str / list / … |
-| `str` `int` `float` `bool` | Conversions |
-| `range` | Used by `for i in range(...)` |
-| `abs` | Absolute value (int/float) |
-| `min` / `max` | Two numeric arguments |
-| `shell` / `system` / `run_command` | Host command → exit code |
-| `exit` | Terminate process with optional code |
+`def` / `return` · builtins: `print` `input` `read_int` `len` `range` `abs` `min` `max` `shell` `system` `run_command` `exit` · string methods · `list.append` / **`list.pop`**.
 
 ```
-print(abs(-7))
-print(min(3, 9))
-print(max(3, 9))
-print(shell("cmd /c echo hello"))
-```
-
-### String methods
-
-On any string expression (literal or variable):
-
-`upper` `lower` `strip` `split` `join` `contains` `find` `starts_with` `ends_with` `replace` `char_at` `to_int` `is_digit` `is_alpha` `is_space`
-
-```
-print("a,b".split(","))
-print(",".join(["x", "y"]))
-print("Hi".upper())
-```
-
-### List methods
-
-```
-xs = [1]
-xs.append(2)
-print(xs)
+xs = [1, 2]
+print(xs.pop())   # 2
+print(xs)         # [1]
+print(abs(-3))
+print(min(1, 4), max(1, 4))
 ```
 
 ---
 
-## 8. Semantics (brief)
+## 8. Semantics
 
-- Expressions evaluate left-to-right within an operation; control uses truthiness (`0` / `""` / `None` / empty containers are falsey as implemented).
-- `in` is membership or substring, not a loop by itself.
-- `shell` / `system` invoke the OS shell (`std::system`) and return an integer status.
-- VIR register allocation uses watermarks so temporaries do not clobber named locals (important for `input` + later arithmetic).
-- Modules: `import` / `from import` flatten top-level functions from sibling `.vyu` files on the Integrator path.
+Truthiness in control; `in` membership/substring; shell = OS `system`; VIR register watermark avoids temp/local clobber; import flat-merge.
 
 ---
 
 ## 9. Programming Paradigms
 
-| Paradigm | Integrator |
-|----------|------------|
-| Imperative | Yes (assignment, sequencing) |
-| Procedural | Yes (`def`, call, return) |
-| Structured control | Yes (if/elif/else, while, for) |
-| Modular | Partial (flat import merge) |
-| OOP / classes | Not yet on Integrator |
-| Functional (lambdas, full closures) | Not yet on Integrator |
-| Generators / async | Not yet on Integrator |
+Imperative + procedural + structured control: yes. Modular: partial. OOP / closures / generators: not on Integrator yet (Phase 10B+).
 
 ---
 
 ## 10. Libraries and Frameworks
 
-| Piece | Role |
-|-------|------|
-| VIB / VIR | IR + interpreter inside `vayu.exe` |
-| Vye packaging | `.vye` emit / run |
-| Artifact cache | Opt-in `--enable-cache` |
-| Vayu-IDE | Qt6 editor, Run, Terminal, Help |
-| `tools/emit_exe` | Pure PE host launcher (no MSVC) |
-| Namespace stubs (`math`, `fs`, `json`, …) | Present in sema as `Any`; full APIs deferred |
+VIB/VIR, `.vye`, cache, Vayu-IDE, `tools/emit_exe`. Sema stubs (`math`, `fs`, …) are `Any` placeholders.
 
 ---
 
-## 11. Gaps (Integrator)
+## 11. Gaps
 
-Exceptions, classes/OOP lowering, generators, full generics, lambdas/closures, full AOT of VIR to native machine code (host `.exe` today is a **launcher PE**, not AOT of the program body).
+Exceptions, classes, lambdas, generators, full AOT native codegen (Phase 12). Host `.exe` = launcher PE.
 
 ---
 
 ## 12. CLI
 
-```
-vayu --version
-vayu file.vyu
-vayu file.vyu --vm
-vayu file.vyu --native
-vayu file.vyu --dump-ir
-vayu file.vyu --output out.vye
-vayu out.vye
-vayu --vib-status
-vayu
-```
+`vayu file.vyu [--vm|--native|--dump-ir|--output out.vye]` · `vayu out.vye` · `vayu --version` · `vayu --vib-status` · REPL.
 
 ---
 
-## 13. Examples on disk
+## 13. Guide examples
 
-See `examples/guide/`:
-
-| File | Topic |
-|------|--------|
-| `01_comments_vars.vyu` | Comments, variables |
-| `02_operators.vyu` | Operators |
-| `03_control.vyu` | if / while / for |
-| `04_functions.vyu` | def, abs, min, max |
-| `05_strings_lists.vyu` | String methods, lists, `in` |
-| `06_shell.vyu` | shell / system |
-
-Run: `vayu examples/guide/02_operators.vyu --native`
+`examples/guide/01`–`06` plus list pop in functions/lists demos.
 
 ---
 
 ## 14. Common mistakes
 
-| Wrong | Right |
-|-------|--------|
-| `if c = x:` | `if c == x:` |
-| `if c == name:` without quotes | `if c == "name":` |
-| Missing indent under `if`/`for` | Indent body |
-| PowerShell single-quoted `` `n `` when writing files | Use here-string `@' ... '@` |
-
----
-
-*Sections reflect Integrator V0.2-Alpha including abs/min/max/exit builtins.*
+`=` vs `==` in `if`; quote strings; indent; PowerShell here-strings for multi-line test files.

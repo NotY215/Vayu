@@ -975,6 +975,21 @@ case VirBuiltin::ToStr: {
                         }
                         break;
                     }
+                    case VirBuiltin::ListPop: {
+                        if (callArgs.empty() || callArgs[0].kind != VirValueKind::List || !callArgs[0].list) {
+                            out.kind = ErrorKind::RuntimeError;
+                            out.message = "interp: pop on non-list";
+                            return out;
+                        }
+                        if (callArgs[0].list->empty()) {
+                            out.kind = ErrorKind::RuntimeError;
+                            out.message = "interp: pop from empty list";
+                            return out;
+                        }
+                        r = callArgs[0].list->back();
+                        callArgs[0].list->pop_back();
+                        break;
+                    }
                     case VirBuiltin::ListAppend: {
                         if (callArgs[0].kind != VirValueKind::List || !callArgs[0].list) {
                             out.kind = ErrorKind::RuntimeError;
@@ -993,10 +1008,11 @@ case VirBuiltin::ToStr: {
                             out.message = "interp: shell() expects a string command";
                             return out;
                         }
-                        int code = std::system(callArgs[0].s.c_str());
+                        int shellCode = std::system(callArgs[0].s.c_str());
                         r.kind = VirValueKind::Int;
-                        r.i = code;
+                        r.i = shellCode;
                         break;
+                    }
                     case VirBuiltin::Abs: {
                         if (callArgs.empty()) {
                             out.kind = ErrorKind::RuntimeError;
@@ -1045,12 +1061,10 @@ case VirBuiltin::ToStr: {
                         break;
                     }
                     case VirBuiltin::Exit: {
-                        int code = 0;
+                        int exitCode = 0;
                         if (!callArgs.empty() && callArgs[0].kind == VirValueKind::Int)
-                            code = (int)callArgs[0].i;
-                        std::exit(code);
-                    }
-
+                            exitCode = (int)callArgs[0].i;
+                        std::exit(exitCode);
                     }
                     case VirBuiltin::StrToInt: {
                         r.kind = VirValueKind::Int;
