@@ -225,8 +225,9 @@ namespace vib {
         // edge within the same instruction list (e.g. for-loop back-edge then
         // fall-through at the exit label after the Jump).
         bool isTerminator(VirOpcode op) {
-            // Raise ends sequential flow (handler or abort)
-            if (op == VirOpcode::Raise) return true;
+            // Only Ret ends a linear block for the verifier.
+            // Raise transfers to a handler or aborts at runtime; code may
+            // legally follow it in the same flat instruction stream (try/else).
             return op == VirOpcode::Ret;
         }
 

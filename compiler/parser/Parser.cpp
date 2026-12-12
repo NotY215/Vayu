@@ -1199,14 +1199,12 @@ namespace vayu {
 
             if (check(TokenType::Def)) {
                 auto m = parseDef();
-                if (m->params.empty() || m->params[0].name != "self")
-                    throw ParseError("method '" + m->name +
-                        "' must have 'self' as its first parameter", m->loc);
+                // self may be omitted; Integrator injects it when lowering
                 m->vis = vis;
                 cls->methods.push_back(std::move(m));
             }
-            else if (check(TokenType::Identifier) &&
-                peek(1).type == TokenType::Colon) {
+            else if (check(TokenType::Identifier)) {
+                // Field: `x` or `x: int` (type optional)
                 FieldDef f = parseFieldDef();
                 f.vis = vis;
                 cls->fields.push_back(std::move(f));
