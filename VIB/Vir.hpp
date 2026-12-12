@@ -56,6 +56,10 @@ namespace vib {
         // Phase 6.1: control flow.
         Jump,          // unconditional jump to targetBlock
         JumpIfFalse,   // if !truthy(operandReg) jump to targetBlock
+        // Phase 10A.4: exceptions
+        PushHandler,   // push catch targetBlock; exception value later in destReg localIndex
+        PopHandler,    // pop handler
+        Raise,         // raise operandReg (str or any)
         // Phase 7.1: lists
         ListNew,       // <destReg> = []
         ListPush,      // push <operandReg> onto list in <lhsReg>
@@ -71,6 +75,10 @@ namespace vib {
         SetNew,        // dest = set
         SetAdd,        // set lhs add operand
         SetHas,        // dest bool = elem in set
+        // Phase 10B: instances as maps
+        NewInstance,   // dest = new map instance; constIndex = class name str const
+        GetField,      // dest = map[lhs][const str field]
+        SetField,      // map[lhs][const str field] = operand
     };
 
     // Phase 5.1: builtin functions the VIR interpreter can dispatch.
@@ -96,6 +104,7 @@ namespace vib {
         OpIn,            // needle in haystack -> bool
         ListAppend,
         ListPop,         // list.pop() -> last element
+        ListClear,       // list.clear()
         Shell,
         Abs, Min, Max, Exit,
     };

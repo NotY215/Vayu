@@ -1,0 +1,5 @@
+try:
+    raise "boom"
+except e:
+    print(e)
+print("after")

@@ -1,0 +1,9 @@
+class Point:
+    x
+    y
+
+p = Point()
+p.x = 3
+p.y = 4
+print(p.x)
+print(p.y)

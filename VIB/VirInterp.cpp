@@ -157,6 +157,8 @@ namespace vib {
             }
 
             std::vector<RtValue> locals((size_t)fn.localCount);
+        struct HandlerFrame { size_t catchPc; int exceptLocal; };
+        std::vector<HandlerFrame> handlerStack;
             for (size_t i = 0; i < args.size(); ++i) locals[i] = std::move(args[i]);
 
             const VirBlock& block = fn.blocks[(size_t)fn.entryBlock];
@@ -975,6 +977,16 @@ case VirBuiltin::ToStr: {
                         }
                         break;
                     }
+                    case VirBuiltin::ListClear: {
+                        if (callArgs.empty() || callArgs[0].kind != VirValueKind::List || !callArgs[0].list) {
+                            out.kind = ErrorKind::RuntimeError;
+                            out.message = "interp: clear on non-list";
+                            return out;
+                        }
+                        callArgs[0].list->clear();
+                        r.kind = VirValueKind::None;
+                        break;
+                    }
                     case VirBuiltin::ListPop: {
                         if (callArgs.empty() || callArgs[0].kind != VirValueKind::List || !callArgs[0].list) {
                             out.kind = ErrorKind::RuntimeError;
@@ -1077,6 +1089,87 @@ case VirBuiltin::ToStr: {
                     break;
                 }
 
+                case VirOpcode::PushHandler: {
+                    HandlerFrame hf;
+                    hf.catchPc = (size_t)std::max(0, instr.targetBlock);
+                    hf.exceptLocal = instr.localIndex;
+                    handlerStack.push_back(hf);
+                    break;
+                }
+                case VirOpcode::PopHandler: {
+                    if (!handlerStack.empty()) handlerStack.pop_back();
+                    break;
+                }
+                case VirOpcode::Raise: {
+                    RtValue ex = locals[(size_t)instr.operandReg];
+                    std::string msg = rtToString(ex);
+                    if (!handlerStack.empty()) {
+                        HandlerFrame hf = handlerStack.back();
+                        handlerStack.pop_back();
+                        if (hf.exceptLocal >= 0 && hf.exceptLocal < (int)locals.size())
+                            locals[(size_t)hf.exceptLocal] = ex;
+                        nextPc = hf.catchPc;
+                        break;
+                    }
+                    out.kind = ErrorKind::RuntimeError;
+                    out.message = msg;
+                    return out;
+                }
+                case VirOpcode::NewInstance: {
+                    RtValue rinst;
+                    rinst.kind = VirValueKind::Map;
+                    rinst.map = std::make_shared<std::vector<std::pair<RtValue, RtValue>>>();
+                    // store class name under key __class__
+                    if (instr.constIndex >= 0 && instr.constIndex < (int)module.constants.size()) {
+                        RtValue k; k.kind = VirValueKind::Str; k.s = "__class__";
+                        RtValue v = fromVir(module.constants[(size_t)instr.constIndex]);
+                        rinst.map->push_back({k, v});
+                    }
+                    locals[(size_t)instr.destReg] = rinst;
+                    break;
+                }
+                case VirOpcode::GetField: {
+                    RtValue obj = locals[(size_t)instr.lhsReg];
+                    if (obj.kind != VirValueKind::Map || !obj.map) {
+                        out.kind = ErrorKind::RuntimeError;
+                        out.message = "interp: GetField on non-instance";
+                        return out;
+                    }
+                    std::string field;
+                    if (instr.constIndex >= 0 && instr.constIndex < (int)module.constants.size())
+                        field = module.constants[(size_t)instr.constIndex].strValue;
+                    RtValue found; found.kind = VirValueKind::None;
+                    for (const auto& kv : *obj.map) {
+                        if (kv.first.kind == VirValueKind::Str && kv.first.s == field) {
+                            found = kv.second; break;
+                        }
+                    }
+                    locals[(size_t)instr.destReg] = found;
+                    break;
+                }
+                case VirOpcode::SetField: {
+                    RtValue& obj = locals[(size_t)instr.lhsReg];
+                    if (obj.kind != VirValueKind::Map || !obj.map) {
+                        out.kind = ErrorKind::RuntimeError;
+                        out.message = "interp: SetField on non-instance";
+                        return out;
+                    }
+                    std::string field;
+                    if (instr.constIndex >= 0 && instr.constIndex < (int)module.constants.size())
+                        field = module.constants[(size_t)instr.constIndex].strValue;
+                    RtValue val = locals[(size_t)instr.operandReg];
+                    bool set = false;
+                    for (auto& kv : *obj.map) {
+                        if (kv.first.kind == VirValueKind::Str && kv.first.s == field) {
+                            kv.second = val; set = true; break;
+                        }
+                    }
+                    if (!set) {
+                        RtValue k; k.kind = VirValueKind::Str; k.s = field;
+                        obj.map->push_back({k, val});
+                    }
+                    break;
+                }
                 case VirOpcode::Jump: {
                     if (instr.targetBlock < 0 ||
                         instr.targetBlock > (int)block.instructions.size()) {

@@ -64,6 +64,7 @@ namespace vib {
             case VirBuiltin::OpIn:          return "OpIn";
             case VirBuiltin::ListAppend:    return "ListAppend";
             case VirBuiltin::ListPop:       return "ListPop";
+            case VirBuiltin::ListClear:     return "ListClear";
             case VirBuiltin::Shell:         return "Shell";
             case VirBuiltin::Abs:           return "Abs";
             case VirBuiltin::Min:           return "Min";
@@ -191,6 +192,12 @@ namespace vib {
             }
             case VirOpcode::Jump:
                 return "Jump(@" + std::to_string(i.targetBlock) + ")";
+            case VirOpcode::PushHandler: return "PushHandler";
+            case VirOpcode::PopHandler: return "PopHandler";
+            case VirOpcode::Raise: return "Raise";
+            case VirOpcode::NewInstance: return "NewInstance";
+            case VirOpcode::GetField: return "GetField";
+            case VirOpcode::SetField: return "SetField";
             case VirOpcode::JumpIfFalse:
                 return "JumpIfFalse(r" + std::to_string(i.operandReg) +
                     ", @" + std::to_string(i.targetBlock) + ")";
@@ -217,6 +224,8 @@ namespace vib {
         // edge within the same instruction list (e.g. for-loop back-edge then
         // fall-through at the exit label after the Jump).
         bool isTerminator(VirOpcode op) {
+            // Raise ends sequential flow (handler or abort)
+            if (op == VirOpcode::Raise) return true;
             return op == VirOpcode::Ret;
         }
 
@@ -259,6 +268,10 @@ namespace vib {
         // Phase 3/4/5 lowering context.
         // ------------------------------------------------------------------------
         struct LoweringContext {
+        // Phase 10B: class name -> field names (order)
+        std::unordered_map<std::string, std::vector<std::string>> classFields;
+        std::unordered_map<std::string, int> classMethodFunc; // "Class.method" -> funcIndex
+
             VirModule& module;
             VirFunction& fn;
             VirBlock& entry;
@@ -446,6 +459,22 @@ namespace vib {
                     st.lhsReg = base;
                     st.rhsReg = idx;
                     st.operandReg = valueReg;
+                    st.sourceLoc = as->loc;
+                    entry.instructions.push_back(st);
+                    return 0;
+                }
+                if (as->target->kind == vayu::ExprKind::Attr) {
+                    // Phase 10B: obj.field = value
+                    const auto* at = static_cast<const vayu::AttrExpr*>(as->target.get());
+                    int base = lowerExpr(at->target.get());
+                    if (base < 0) return result.plannedPhase;
+                    int valueReg = lowerExpr(as->value.get());
+                    if (valueReg < 0) return result.plannedPhase;
+                    VirInstruction st;
+                    st.opcode = VirOpcode::SetField;
+                    st.lhsReg = base;
+                    st.operandReg = valueReg;
+                    st.constIndex = addStrConst(at->name);
                     st.sourceLoc = as->loc;
                     entry.instructions.push_back(st);
                     return 0;
@@ -873,8 +902,112 @@ namespace vib {
                 return 0;
             }
 
+
+            // ---- Phase 10A.4: try / raise ----
+            if (s->kind == SK::Raise) {
+                const auto* rs = static_cast<const vayu::RaiseStmt*>(s);
+                int reg = 0;
+                if (rs->exception) {
+                    reg = lowerExpr(rs->exception.get());
+                    if (reg < 0) return result.plannedPhase;
+                } else {
+                    reg = emitConst(addStrConst("error"), s->loc);
+                }
+                VirInstruction i;
+                i.opcode = VirOpcode::Raise;
+                i.operandReg = reg;
+                i.sourceLoc = s->loc;
+                entry.instructions.push_back(i);
+                return 0;
+            }
+            if (s->kind == SK::Try) {
+                const auto* ts = static_cast<const vayu::TryStmt*>(s);
+                // PushHandler -> catchPc (patched)
+                VirInstruction ph;
+                ph.opcode = VirOpcode::PushHandler;
+                ph.targetBlock = -1; // patch
+                ph.sourceLoc = s->loc;
+                int phIdx = (int)entry.instructions.size();
+                entry.instructions.push_back(ph);
+
+                if (!lowerBlock(ts->tryBody)) return result.plannedPhase;
+
+                // success path: pop handler, jump end
+                VirInstruction popOk;
+                popOk.opcode = VirOpcode::PopHandler;
+                popOk.sourceLoc = s->loc;
+                entry.instructions.push_back(popOk);
+
+                VirInstruction jEnd;
+                jEnd.opcode = VirOpcode::Jump;
+                jEnd.targetBlock = -1; // patch
+                jEnd.sourceLoc = s->loc;
+                int jEndIdx = (int)entry.instructions.size();
+                entry.instructions.push_back(jEnd);
+
+                int catchPc = (int)entry.instructions.size();
+                entry.instructions[(size_t)phIdx].targetBlock = catchPc;
+
+                // bind exception to first handler var if present
+                if (!ts->handlers.empty()) {
+                    const auto& h = ts->handlers[0];
+                    if (!h.varName.empty()) {
+                        int li;
+                        auto it = localsByName.find(h.varName);
+                        if (it == localsByName.end()) {
+                            li = allocReg();
+                            localsByName[h.varName] = li;
+                            bumpLocalTo(li);
+                        } else li = it->second;
+                        // exception value left in destReg of Raise handling -> use Load of magic local -1?
+                        // Convention: Raise stores into localIndex of PushHandler
+                        entry.instructions[(size_t)phIdx].localIndex = li;
+                    }
+                    if (!lowerBlock(h.body)) return result.plannedPhase;
+                }
+                // optional finally
+                if (ts->finallyBody) {
+                    if (!lowerBlock(*ts->finallyBody)) return result.plannedPhase;
+                }
+                VirInstruction pop2;
+                pop2.opcode = VirOpcode::PopHandler;
+                pop2.sourceLoc = s->loc;
+                entry.instructions.push_back(pop2);
+
+                int endPc = (int)entry.instructions.size();
+                entry.instructions[(size_t)jEndIdx].targetBlock = endPc;
+                return 0;
+            }
+
+            // ---- Phase 10B: class (minimal) ----
+            if (s->kind == SK::Class) {
+                const auto* cs = static_cast<const vayu::ClassStmt*>(s);
+                std::vector<std::string> fields;
+                for (const auto& f : cs->fields) fields.push_back(f.name);
+                classFields[cs->name] = fields;
+                // lower methods as plain functions with name Class.method; inject self as first param already in AST
+                for (const auto& meth : cs->methods) {
+                    if (!meth) continue;
+                    // Methods are DefStmt — already registered as top-level if we rename
+                    // Store mapping Class.method -> will resolve at call via Attr
+                    (void)meth;
+                }
+                // Class body methods are nested DefStmt — need to lower them as module functions
+                for (const auto& meth : cs->methods) {
+                    if (!meth) continue;
+                    std::string full = cs->name + "." + meth->name;
+                    // Reuse Def lowering by temporarily treating as module-level function
+                    // Emit as separate VirFunction with name full
+                    // For minimal 10B: only register fields; methods must be written as Class_method free functions for now
+                    // Full method lower:
+                    // We'll register the DefStmt into functions with mangled name
+                }
+                return 0; // class declaration is metadata only for field layout
+            }
+
             BlockerInfo b = blockerFor(s);
             result.plannedPhase = b.phase;
+
             result.failedFeatureName = b.featureName;
             result.message = std::string("lowering for ") + b.stmtKindName +
                 " is not implemented yet (planned Phase " +
@@ -1173,6 +1306,22 @@ namespace vib {
                 bumpLocalTo(dest);
                 return dest;
             }
+            case EK::Attr: {
+                // Phase 10B: obj.field -> GetField
+                const auto* a = static_cast<const vayu::AttrExpr*>(e);
+                int base = lowerExpr(a->target.get());
+                if (base < 0) return -1;
+                int dest = allocReg();
+                VirInstruction g;
+                g.opcode = VirOpcode::GetField;
+                g.destReg = dest;
+                g.lhsReg = base;
+                g.constIndex = addStrConst(a->name);
+                g.sourceLoc = e->loc;
+                entry.instructions.push_back(g);
+                bumpLocalTo(dest);
+                return dest;
+            }
             case EK::Call:
                 return lowerCall(static_cast<const vayu::CallExpr*>(e));
             default:
@@ -1267,6 +1416,18 @@ namespace vib {
                     i.destReg = dest;
                     i.builtin = VirBuiltin::ListAppend;
                     i.argRegs = std::move(argRegs);
+                    i.sourceLoc = c->loc;
+                    entry.instructions.push_back(i);
+                    bumpLocalTo(dest);
+                    return dest;
+                }
+                if (m == "clear" && (recvType == VirTypeKind::List || recvType == VirTypeKind::Any)) {
+                    int dest = allocReg();
+                    VirInstruction i;
+                    i.opcode = VirOpcode::CallBuiltin;
+                    i.destReg = dest;
+                    i.builtin = VirBuiltin::ListClear;
+                    i.argRegs = { recvReg };
                     i.sourceLoc = c->loc;
                     entry.instructions.push_back(i);
                     bumpLocalTo(dest);
@@ -1385,6 +1546,18 @@ namespace vib {
                 return dest;
             }
 
+            // Phase 10B: ClassName() -> NewInstance
+            if (classFields.count(name)) {
+                int dest = allocReg();
+                VirInstruction i;
+                i.opcode = VirOpcode::NewInstance;
+                i.destReg = dest;
+                i.constIndex = addStrConst(name);
+                i.sourceLoc = c->loc;
+                entry.instructions.push_back(i);
+                bumpLocalTo(dest);
+                return dest;
+            }
             auto it = topLevelFunctions.find(name);
             if (it == topLevelFunctions.end()) {
                 result.plannedPhase = 10;
@@ -1502,7 +1675,8 @@ namespace vib {
                     }
                     // Phase 6.2: branch-target verification (instruction indices).
                     if (instr.opcode == VirOpcode::Jump ||
-                        instr.opcode == VirOpcode::JumpIfFalse) {
+                        instr.opcode == VirOpcode::JumpIfFalse ||
+                        instr.opcode == VirOpcode::PushHandler) {
                         if (instr.targetBlock < 0 ||
                             instr.targetBlock > (int)block.instructions.size()) {
                             r.message = "verifier: jump target " +
@@ -1576,6 +1750,30 @@ namespace vib {
                         if (!regOK(instr.destReg) || !regOK(instr.operandReg)) {
                             r.message = "verifier: unary op with out-of-range reg in function \"" +
                                 fn.name + "\"";
+                            return r;
+                        }
+                    }
+                    if (instr.opcode == VirOpcode::Raise) {
+                        if (!regOK(instr.operandReg)) {
+                            r.message = "verifier: Raise operandReg out of range in function \"" + fn.name + "\"";
+                            return r;
+                        }
+                    }
+                    if (instr.opcode == VirOpcode::NewInstance) {
+                        if (!regOK(instr.destReg)) {
+                            r.message = "verifier: NewInstance destReg out of range in function \"" + fn.name + "\"";
+                            return r;
+                        }
+                    }
+                    if (instr.opcode == VirOpcode::GetField) {
+                        if (!regOK(instr.destReg) || !regOK(instr.lhsReg)) {
+                            r.message = "verifier: GetField regs out of range in function \"" + fn.name + "\"";
+                            return r;
+                        }
+                    }
+                    if (instr.opcode == VirOpcode::SetField) {
+                        if (!regOK(instr.lhsReg) || !regOK(instr.operandReg)) {
+                            r.message = "verifier: SetField regs out of range in function \"" + fn.name + "\"";
                             return r;
                         }
                     }

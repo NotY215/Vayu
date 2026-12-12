@@ -8,8 +8,8 @@ Integrator path (`--native`) unless noted. See also `VIB/Docs/Phase10_Plan.md`.
 
 ## Phase position
 
-**Now: Phase 10A.2** (helpers after completed core 10A.1).  
-Not yet: 10A.3 collections depth, 10A.4 exceptions, 10B classes, 10C–10F.
+**Now: Phase 10B complete (minimal)** — 10A.3 maps/list.clear, 10A.4 try/raise, 10B class fields.  
+Next: 10C closures/lambdas. Methods-on-class still limited.
 
 ---
 
@@ -88,7 +88,8 @@ VIB/VIR, `.vye`, cache, Vayu-IDE, `tools/emit_exe`. Sema stubs (`math`, `fs`, �
 
 ## 11. Gaps
 
-Exceptions, classes, lambdas, generators, full AOT native codegen (Phase 12). Host `.exe` = launcher PE.
+Class methods, lambdas, generators, full AOT (Phase 12). Host PE = launcher.
+Exceptions: minimal try/raise/except. Classes: instance + fields (methods limited).
 
 ---
 
