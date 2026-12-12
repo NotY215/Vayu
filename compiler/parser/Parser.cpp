@@ -761,11 +761,34 @@ namespace vayu {
             advance();
             ExceptClause clause;
             if (!check(TokenType::Colon)) {
-                clause.exceptionType = parseExpression();
-                if (match(TokenType::As)) {
-                    Token var = expect(TokenType::Identifier,
-                        "variable name after 'as'");
-                    clause.varName = var.lexeme;
+                // Forms:
+                //   except: 
+                //   except e:              -> bind var e (catch-all)
+                //   except Exception:      -> type filter (no bind)
+                //   except Exception as e: -> type + bind
+                if (check(TokenType::Identifier)) {
+                    Token id = advance();
+                    if (match(TokenType::As)) {
+                        clause.exceptionType =
+                            std::make_unique<NameRefExpr>(id.lexeme, id.location);
+                        Token var = expect(TokenType::Identifier,
+                            "variable name after 'as'");
+                        clause.varName = var.lexeme;
+                    } else if (check(TokenType::Colon)) {
+                        // Bare name before ':' — treat as catch variable
+                        clause.varName = id.lexeme;
+                    } else {
+                        // Typed form with possible further expr (rare)
+                        clause.exceptionType =
+                            std::make_unique<NameRefExpr>(id.lexeme, id.location);
+                    }
+                } else {
+                    clause.exceptionType = parseExpression();
+                    if (match(TokenType::As)) {
+                        Token var = expect(TokenType::Identifier,
+                            "variable name after 'as'");
+                        clause.varName = var.lexeme;
+                    }
                 }
             }
             expect(TokenType::Colon, "':' after except");
@@ -1073,15 +1096,18 @@ namespace vayu {
 
     FieldDef Parser::parseFieldDef() {
         Token name = expect(TokenType::Identifier, "field name");
-        expect(TokenType::Colon, "':' after field name");
-        ExprPtr type = parseTypeExpr();
+        ExprPtr type;
+        // Phase 10B: type annotation optional — `x` or `x: int`
+        if (match(TokenType::Colon)) {
+            type = parseTypeExpr();
+        }
         FieldDef f;
         f.name = name.lexeme;
         f.type = std::move(type);
         f.loc = name.location;
         if (!check(TokenType::Newline) && !check(TokenType::Dedent) &&
             !isAtEnd())
-            throw ParseError("unexpected token after field type",
+            throw ParseError("unexpected token after field",
                 peek().location);
         return f;
     }

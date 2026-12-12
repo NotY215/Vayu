@@ -181,6 +181,7 @@ namespace vib {
                 s += ")";
                 return s;
             }
+            case VirOpcode::CallIndirect: return "CallIndirect";
             case VirOpcode::CallBuiltin: {
                 std::string s = "r" + std::to_string(i.destReg) +
                     " = CallBuiltin(" + builtinName(i.builtin);
@@ -271,6 +272,7 @@ namespace vib {
         // Phase 10B: class name -> field names (order)
         std::unordered_map<std::string, std::vector<std::string>> classFields;
         std::unordered_map<std::string, int> classMethodFunc; // "Class.method" -> funcIndex
+        std::unordered_map<std::string, std::string> localClassName; // var -> class
 
             VirModule& module;
             VirFunction& fn;
@@ -455,7 +457,8 @@ namespace vib {
                     if (valueReg < 0) return result.plannedPhase;
                     VirInstruction st;
                     VirTypeKind bt = inferType(ix->target.get());
-                    st.opcode = (bt == VirTypeKind::Map) ? VirOpcode::MapSet : VirOpcode::ListSet;
+                    st.opcode = (bt == VirTypeKind::Map || bt == VirTypeKind::Any)
+                        ? VirOpcode::MapSet : VirOpcode::ListSet;
                     st.lhsReg = base;
                     st.rhsReg = idx;
                     st.operandReg = valueReg;
@@ -508,6 +511,16 @@ namespace vib {
                 store.sourceLoc = as->loc;
                 entry.instructions.push_back(store);
                 varTypes[nr->name] = inferType(as->value.get());
+                // Track class of instance for method dispatch
+                if (as->value && as->value->kind == vayu::ExprKind::Call) {
+                    const auto* ce = static_cast<const vayu::CallExpr*>(as->value.get());
+                    if (ce->callee && ce->callee->kind == vayu::ExprKind::NameRef) {
+                        const std::string& cn =
+                            static_cast<const vayu::NameRefExpr*>(ce->callee.get())->name;
+                        if (classFields.count(cn))
+                            localClassName[nr->name] = cn;
+                    }
+                }
                 return 0;
             }
 
@@ -979,30 +992,69 @@ namespace vib {
                 return 0;
             }
 
-            // ---- Phase 10B: class (minimal) ----
+            
+            // ---- Phase 10B: class (fields + methods) ----
             if (s->kind == SK::Class) {
                 const auto* cs = static_cast<const vayu::ClassStmt*>(s);
                 std::vector<std::string> fields;
                 for (const auto& f : cs->fields) fields.push_back(f.name);
                 classFields[cs->name] = fields;
-                // lower methods as plain functions with name Class.method; inject self as first param already in AST
-                for (const auto& meth : cs->methods) {
-                    if (!meth) continue;
-                    // Methods are DefStmt — already registered as top-level if we rename
-                    // Store mapping Class.method -> will resolve at call via Attr
-                    (void)meth;
-                }
-                // Class body methods are nested DefStmt — need to lower them as module functions
                 for (const auto& meth : cs->methods) {
                     if (!meth) continue;
                     std::string full = cs->name + "." + meth->name;
-                    // Reuse Def lowering by temporarily treating as module-level function
-                    // Emit as separate VirFunction with name full
-                    // For minimal 10B: only register fields; methods must be written as Class_method free functions for now
-                    // Full method lower:
-                    // We'll register the DefStmt into functions with mangled name
+                    VirFunction mfn;
+                    mfn.name = full;
+                    mfn.returnType.kind = VirTypeKind::Any;
+                    bool hasSelf = false;
+                    for (const auto& p : meth->params) {
+                        if (p.name == "self") { hasSelf = true; break; }
+                    }
+                    if (!hasSelf) {
+                        mfn.paramNames.push_back("self");
+                        VirType st; st.kind = VirTypeKind::Any;
+                        mfn.paramTypes.push_back(st);
+                    }
+                    for (const auto& p : meth->params) {
+                        mfn.paramNames.push_back(p.name);
+                        VirType pt; pt.kind = VirTypeKind::Any;
+                        mfn.paramTypes.push_back(pt);
+                    }
+                    VirBlock mblock;
+                    mblock.label = "entry";
+                    LoweringResult mlr;
+                    LoweringContext mctx(module, mfn, mblock, mlr);
+                    mctx.topLevelFunctions = topLevelFunctions;
+                    mctx.classFields = classFields;
+                    for (size_t i = 0; i < mfn.paramNames.size(); ++i) {
+                        mctx.localsByName[mfn.paramNames[i]] = (int)i;
+                        mctx.varTypes[mfn.paramNames[i]] = VirTypeKind::Any;
+                        mctx.nextLocal = (int)i + 1;
+                        mctx.nextReg = mctx.nextLocal;
+                    }
+                    if (!mctx.lowerBlock(meth->body)) {
+                        result = mlr;
+                        return result.plannedPhase ? result.plannedPhase : 10;
+                    }
+                    if (mblock.instructions.empty() ||
+                        (mblock.instructions.back().opcode != VirOpcode::Ret &&
+                         mblock.instructions.back().opcode != VirOpcode::Raise)) {
+                        VirInstruction ret;
+                        ret.opcode = VirOpcode::Ret;
+                        ret.operandReg = mctx.emitConst(mctx.addNoneConst(), s->loc);
+                        ret.sourceLoc = s->loc;
+                        mblock.instructions.push_back(ret);
+                    }
+                    mfn.localCount = mctx.nextLocal > (int)mfn.paramNames.size()
+                        ? mctx.nextLocal : (int)mfn.paramNames.size();
+                    if (mfn.localCount < 1) mfn.localCount = 1;
+                    mfn.entryBlock = 0;
+                    mfn.blocks.push_back(std::move(mblock));
+                    int fi = (int)module.functions.size();
+                    module.functions.push_back(std::move(mfn));
+                    topLevelFunctions[full] = fi;
+                    classMethodFunc[full] = fi;
                 }
-                return 0; // class declaration is metadata only for field layout
+                return 0;
             }
 
             BlockerInfo b = blockerFor(s);
@@ -1322,6 +1374,67 @@ namespace vib {
                 bumpLocalTo(dest);
                 return dest;
             }
+                        case EK::Lambda: {
+                // Phase 10C: lambda -> private function; value is function index (int)
+                const auto* lam = static_cast<const vayu::LambdaExpr*>(e);
+                static int lambdaSerial = 0;
+                std::string fname = "__lambda_" + std::to_string(lambdaSerial++);
+                VirFunction newFn;
+                newFn.name = fname;
+                newFn.returnType.kind = VirTypeKind::Any;
+                for (const auto& p : lam->params) {
+                    newFn.paramNames.push_back(p);
+                    VirType pt; pt.kind = VirTypeKind::Any;
+                    newFn.paramTypes.push_back(pt);
+                }
+                VirBlock block;
+                block.label = "entry";
+                LoweringResult lr;
+                LoweringContext bodyCtx(module, newFn, block, lr);
+                bodyCtx.topLevelFunctions = topLevelFunctions;
+                bodyCtx.classFields = classFields;
+                for (size_t i = 0; i < lam->params.size(); ++i) {
+                    bodyCtx.localsByName[lam->params[i]] = (int)i;
+                    bodyCtx.varTypes[lam->params[i]] = VirTypeKind::Any;
+                    bodyCtx.nextLocal = (int)i + 1;
+                    bodyCtx.nextReg = bodyCtx.nextLocal;
+                }
+                if (lam->body) {
+                    int bodyReg = bodyCtx.lowerExpr(lam->body.get());
+                    if (bodyReg < 0) {
+                        result = lr;
+                        return -1;
+                    }
+                    VirInstruction ret;
+                    ret.opcode = VirOpcode::Ret;
+                    ret.operandReg = bodyReg;
+                    ret.sourceLoc = e->loc;
+                    block.instructions.push_back(ret);
+                } else {
+                    VirInstruction ret;
+                    ret.opcode = VirOpcode::Ret;
+                    ret.operandReg = bodyCtx.emitConst(bodyCtx.addNoneConst(), e->loc);
+                    ret.sourceLoc = e->loc;
+                    block.instructions.push_back(ret);
+                }
+                newFn.localCount = bodyCtx.nextLocal > (int)lam->params.size()
+                    ? bodyCtx.nextLocal : (int)lam->params.size();
+                if (newFn.localCount < 1) newFn.localCount = 1;
+                newFn.entryBlock = 0;
+                newFn.blocks.push_back(std::move(block));
+                int fidx = (int)module.functions.size();
+                module.functions.push_back(std::move(newFn));
+                topLevelFunctions[fname] = fidx;
+                int dest = allocReg();
+                VirInstruction c;
+                c.opcode = VirOpcode::Const;
+                c.destReg = dest;
+                c.constIndex = addIntConst((long long)fidx);
+                c.sourceLoc = e->loc;
+                entry.instructions.push_back(c);
+                bumpLocalTo(dest);
+                return dest;
+            }
             case EK::Call:
                 return lowerCall(static_cast<const vayu::CallExpr*>(e));
             default:
@@ -1342,6 +1455,10 @@ namespace vib {
             case EK::BoolLit:   return VirTypeKind::Bool;
             case EK::StringLit: return VirTypeKind::Str;
             case EK::NoneLit:   return VirTypeKind::None;
+            case EK::MapLit:    return VirTypeKind::Map;
+            case EK::ListLit:   return VirTypeKind::List;
+            case EK::TupleLit:  return VirTypeKind::Tuple;
+            case EK::SetLit:    return VirTypeKind::Set;
             case EK::NameRef: {
                 const auto* n = static_cast<const vayu::NameRefExpr*>(e);
                 auto it = varTypes.find(n->name);
@@ -1407,6 +1524,30 @@ namespace vib {
 
                 VirBuiltin builtin;
                 const std::string& m = attr->name;
+
+                // Phase 10B: instance method call obj.method(...)
+                if (attr->target->kind == EK::NameRef) {
+                    const std::string& objName =
+                        static_cast<const vayu::NameRefExpr*>(attr->target.get())->name;
+                    auto cit = localClassName.find(objName);
+                    if (cit != localClassName.end()) {
+                        std::string full = cit->second + "." + m;
+                        auto fit = topLevelFunctions.find(full);
+                        if (fit != topLevelFunctions.end()) {
+                            int dest = allocReg();
+                            VirInstruction i;
+                            i.opcode = VirOpcode::Call;
+                            i.destReg = dest;
+                            i.funcIndex = fit->second;
+                            i.argRegs = std::move(argRegs); // already has self first
+                            i.sourceLoc = c->loc;
+                            entry.instructions.push_back(i);
+                            bumpLocalTo(dest);
+                            return dest;
+                        }
+                    }
+                }
+
 
                 // list.append(x) / list.pop()
                 if (m == "append" && (recvType == VirTypeKind::List || recvType == VirTypeKind::Any)) {
@@ -1560,6 +1701,26 @@ namespace vib {
             }
             auto it = topLevelFunctions.find(name);
             if (it == topLevelFunctions.end()) {
+                // Phase 10C: call value in local (lambda / first-class function index)
+                auto lit = localsByName.find(name);
+                if (lit != localsByName.end()) {
+                    std::vector<int> argRegs;
+                    for (const auto& a : c->args) {
+                        int r = lowerExpr(a.value.get());
+                        if (r < 0) return -1;
+                        argRegs.push_back(r);
+                    }
+                    int dest = allocReg();
+                    VirInstruction i;
+                    i.opcode = VirOpcode::CallIndirect;
+                    i.destReg = dest;
+                    i.operandReg = lit->second;
+                    i.argRegs = std::move(argRegs);
+                    i.sourceLoc = c->loc;
+                    entry.instructions.push_back(i);
+                    bumpLocalTo(dest);
+                    return dest;
+                }
                 result.plannedPhase = 10;
                 result.failedFeatureName = "Functions";
                 result.message = "call to unknown function \"" + name +

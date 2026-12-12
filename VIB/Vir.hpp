@@ -53,6 +53,7 @@ namespace vib {
         // Phase 5.1: calls.
         Call,          // <destReg> = functions[funcIndex](argRegs...)  user-defined
         CallBuiltin,   // <destReg> = builtin(argRegs...)                native
+        CallIndirect, // <destReg> = call function index in operandReg (Phase 10C)
         // Phase 6.1: control flow.
         Jump,          // unconditional jump to targetBlock
         JumpIfFalse,   // if !truthy(operandReg) jump to targetBlock

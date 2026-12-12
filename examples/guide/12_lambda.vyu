@@ -1,0 +1,4 @@
+f = lambda x: x + 1
+print(f(41))
+g = lambda a, b: a * b
+print(g(6, 7))
